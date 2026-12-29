@@ -392,7 +392,7 @@ section{display:flex;flex-direction:column;gap:12px}
 .fl-card{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
 .fl-card.new{border-color:var(--lime)}
 .fl-img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--bg);cursor:zoom-in;border:0;padding:0}
-.fl-img.nocap{cursor:pointer;font-family:var(--f-mono);font-size:12px;color:var(--lime);border:0;border-bottom:1px dashed var(--line)}
+.fl-img.nocap{aspect-ratio:auto;min-height:48px;cursor:pointer;font-family:var(--f-mono);font-size:12px;color:var(--lime);border:0;border-bottom:1px dashed var(--line)}
 .fl-img.nocap:disabled{cursor:default;color:var(--dim)}
 .fl-img{position:relative;overflow:hidden}
 .fl-img img{position:relative;display:block;width:100%;height:100%;object-fit:contain}
@@ -403,6 +403,7 @@ section{display:flex;flex-direction:column;gap:12px}
 .fl-f input:focus{outline:none;border-color:var(--lime)}
 .fl-f input:disabled{border-color:transparent;background:transparent;color:var(--fg);padding-left:0}
 .fl-f .ord{width:70px}
+.fl-f label[for^="fl-nom-"],.fl-f input[data-k="nom"]{grid-column:1/-1} .fl-f input[data-k="nom"]{font-family:var(--f-body);letter-spacing:-.01em;padding-left:7px;padding-right:5px} @media (max-width:400px){.fl-f input[data-k="nom"]{letter-spacing:-.055em}}
 .fl-act{display:flex;justify-content:flex-end;gap:6px;padding:0 10px 9px}
 .fl-act .btn{padding:4px 8px;font-size:11px}
 .fl-act .btn.sure{border-color:var(--red);color:var(--red)}
@@ -2643,6 +2644,10 @@ $("p-archi").addEventListener("drop", e => { const fs = [...(e.dataTransfer?.fil
 
 /* ---------- fleurs : une capture par fleur, avec nom, position et ordre ---------- */
 let flNew = null;
+/* fleurs connues, [[id, position, [nom fr, en, es]]…] : posées une seule fois, sauf aux positions déjà notées ; une fleur supprimée ne revient pas */
+const FL_BASE = [["b33_-51", "33,-51", ["Pandala Neutre (Île de Grobe)", "Pandala Neutral (Nolifis Island)", "Pandala Neutral (Isla de Grobe)"]], ["b11_-57", "11,-57", ["Saharach (Dunes des ossements)", "Ohwymi (Dunes of Bones)", "Picahari (Dunas de los Huesos)"]], ["b-50_-44", "-50,-44", ["Île de Sakaï (Forêt enneigée)", "Sakai Island (Snowy Forest)", "Isla Kéfriho (Bosque Nevado)"]], ["b-56_0", "-56,0", ["Île d'Otomaï (Plage de Corail)", "Otomai Island (Coral Beach)", "Isla de Otomai (Playa de coral)"]], ["b-36_-39", "-36,-39", ["Plaines de Cania (Champs de Cania)", "Cania Plains (Cania Fields)", "Llanuras de Cania (Campos de Cania)"]], ["b-22_-64", "-22,-64", ["Bonta (Pâturages de Bonta)", "Bonta (Bonta Pasture)", "Bonta (Pastizal de Bonta)"]], ["b-31_41", "-31,41", ["Brâkmar (Haras de Brâkmar)", "Brakmar (Brakmar Stud Farm)", "Brakmar (Acaballadero de Brakmar)"]], ["b-11_13", "-11,13", ["Montagne des Koalaks (Cimetière primitif)", "Koalak Mountain (Primitive Cemetery)", "Montaña de los koalaks (Cementerio primitivo)"]], ["b-22_-24", "-22,-24", ["Plaines de Cania (Routes Rocailleuses)", "Cania Plains (Rocky Roads)", "Llanuras de Cania (Caminos rocosos)"]], ["b13_29", "13,29", ["Baie de Sufokia (Sufokia)", "Sufokia Bay (Sufokia)", "Bahía de Sufokia (Sufokia)"]], ["b5_-74", "5,-74", ["Saharach (Cité Oubliée)", "Ohwymi (Forgotten City)", "Picahari (Ciudad olvidada)"]], ["b-13_31", "-13,31", ["Landes de Sidimote (Caverne des Fungus)", "Sidimote Moors (Fungus Cavern)", "Landas de Sidimote (Caverna de los fongos)"]], ["b-13_33", "-13,33", ["Landes de Sidimote (Caverne des Fungus)", "Sidimote Moors (Fungus Cavern)", "Landas de Sidimote (Caverna de los fongos)"]], ["b-53_15", "-53,15", ["Île d'Otomaï (Feuillage de l'arbre Hakam)", "Otomai Island (Tree Keeholo Foliage)", "Isla de Otomai (Las ramas del árbol Hakam)"]], ["b14_14", "14,14", ["Amakna (Territoire des Bandits)", "Amakna (Bandit Territory)", "Amakna (Territorio de los bandidos)"]], ["b-71_-71", "-71,-71", ["Île de Frigost (Forêt pétrifiée)", "Frigost Island (Petrified Forest)", "Isla de Frigost (Bosque Petrificado)"]], ["b-62_-71", "-62,-71", ["Île de Frigost (Mont Torrideau)", "Frigost Island (Mount Scauldron)", "Isla de Frigost (Monte Tórrido)"]], ["b-70_-74", "-70,-74", ["Île de Frigost (Mont Torrideau)", "Frigost Island (Mount Scauldron)", "Isla de Frigost (Monte Tórrido)"]], ["b-62_-57", "-62,-57", ["Île de Frigost (Lac gelé)", "Frigost Island (Frozen Lake)", "Isla de Frigost (Lago helado)"]]];
+const flBase = () => { if (S.flb || !FL_BASE.length) return; S.flb = 1; const P = new Set(flList().map(f => String(f.pos || "").replace(/\s/g, ""))); FL_BASE.forEach(([id, pos, n]) => { if (!P.has(pos)) S.fleurs.push({id, nom: n[0], pos, ordre: "", img: ""}); }); };
+const flNom = f => { const b = FL_BASE.find(x => x[0] === f.id); return b && b[2][0] === f.nom ? b[2][LGS.indexOf(LG)] || f.nom : f.nom; };   // nom d'origine : affiché dans la langue choisie, gardé en français
 const flList = () => Array.isArray(S.fleurs) ? S.fleurs : (S.fleurs = []);
 const flSrc = f => !f.img ? "" : /^data:/.test(f.img) ? f.img : docRef ? "/_blob/" + f.img : "";   // une capture restée sur l'ancienne page en ligne n'est pas lisible ailleurs
 const flOrd = f => f.ordre === "" || f.ordre == null || isNaN(+f.ordre) ? Infinity : +f.ordre;
@@ -2672,7 +2677,7 @@ function renderFleurs(force){
       const inp = document.createElement("input"); inp.id = id; inp.dataset.k = k; inp.placeholder = canWrite ? ph : "";
       if (cl) inp.className = cl;
       if (k === "ordre"){ inp.inputMode = "numeric"; inp.maxLength = 6; } else inp.maxLength = k === "pos" ? 30 : 60;
-      inp.value = f[k] ?? ""; inp.disabled = !canWrite; inp.autocomplete = "off";
+      inp.value = (k === "nom" ? flNom(f) : f[k]) ?? ""; inp.disabled = !canWrite; inp.autocomplete = "off";
       fs.append(lab, inp);
     });
     c.append(b, fs);
@@ -2776,7 +2781,7 @@ $("fl-grid").addEventListener("change", e => {
   let v = inp.value.trim();
   if (inp.dataset.k === "ordre"){ v = v.replace(/[^\d-]/g, ""); inp.value = v; }
   if (inp.dataset.k === "pos") { v = v.replace(/[\[\]\s]/g, "").replace(/;/g, ","); inp.value = v; }
-  if ((f[inp.dataset.k] ?? "") === v) return;
+  if ((f[inp.dataset.k] ?? "") === v || inp.dataset.k === "nom" && flNom(f) === v) return;
   f[inp.dataset.k] = v; touch(); flHead();
   if (inp.dataset.k === "ordre") setTimeout(() => renderFleurs(true));
 });
@@ -2784,7 +2789,7 @@ $("fl-grid").addEventListener("keydown", e => { if (e.key === "Enter" && e.targe
 $("fl-grid").addEventListener("click", e => {
   const z = e.target.closest("[data-zoom]");
   if (z){ const f = flList().find(x => x.id === z.dataset.zoom); if (!f) return;
-    $("fldlg-t").textContent = (f.nom || "Fleur") + (f.pos ? "  [" + f.pos + "]" : "");
+    $("fldlg-t").textContent = (flNom(f) || "Fleur") + (f.pos ? "  [" + f.pos + "]" : "");
     $("fldlg-img").src = flSrc(f); $("fldlg-img").alt = "Capture : " + (f.nom || "fleur"); $("fldlg").showModal(); return; }
   const cp = e.target.closest("[data-cap]");
   if (cp && canWrite){ flCapFor = cp.dataset.cap; $("fl-cap-f").click(); return; }
@@ -4103,7 +4108,7 @@ function apply(data){
   S = Object.assign(structuredClone(DEFAULT), JSON.parse(JSON.stringify(d)));
   /* zones arrivées après la sauvegarde : ajoutées à celles qui existent déjà */
   if (Object.keys(S.zones).length) Object.entries(ZONES_PLUS).forEach(([z, ids]) => { S.zones[z] ||= {complete: false, manque: null, order: 18}; ids.forEach(id => { S.zone[id] ||= z; }); });
-  S.hidden = (S.hidden||[]).map(String); loaded = true; fillFamilies();
+  S.hidden = (S.hidden||[]).map(String); flBase(); loaded = true; fillFamilies();
   const vue = tab === "archi" && scrollY > 0 ? document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".card,.pack") : null;
   sansSaut(vue, render); renderEchanges(); renderFleurs();
 }
