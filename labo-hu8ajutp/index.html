@@ -55,6 +55,7 @@ select,.addform input{font-family:var(--f-mono);font-size:12px;background:var(--
 .acc-c .mu{color:var(--muted);font-size:13.5px} .acc-a{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:12px} .acc-a .btn{font-size:14px;padding:12px 18px} #acc .lien{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;color:var(--cyan);text-decoration:underline;cursor:pointer;text-align:left}
 #acc>.acc-f{margin:22px 0 0} #acc-t:focus{outline:none} @media (max-width:760px){.acc-g{grid-template-columns:1fr} #acc h2{font-size:22px} .acc-c{padding:16px} .acc-a .btn{width:100%}}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--card-hi);border:1px solid var(--line);color:var(--fg);font-family:var(--f-mono);font-size:12px;padding:8px 14px;border-radius:5px;z-index:20}
+.toast.ok{width:max-content;max-width:calc(100vw - 48px);box-sizing:border-box;text-align:center;background:#3ddc84;border:2px solid #06140c;color:#06140c;font:700 17px var(--f-body);padding:12px 20px;border-radius:9px;box-shadow:0 0 0 3px #3ddc84,0 10px 30px #000c;pointer-events:none} .toast.ok::before{content:"✓ "} @media (prefers-reduced-motion:no-preference){.toast.ok{animation:tok .18s ease-out}} @keyframes tok{from{opacity:0;scale:.8}}
 
 section{display:flex;flex-direction:column;gap:12px}
 .sec-h{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;padding:0;cursor:pointer;width:max-content;max-width:100%}
@@ -1602,11 +1603,11 @@ $("ask-f").onsubmit = e => { e.preventDefault(); if (askEnd) askEnd($("ask-in").
 $("ask-no").onclick = () => askEnd && askEnd(null);
 $("askdlg").addEventListener("cancel", e => { e.preventDefault(); if (askEnd) askEnd(null); });
 $("askdlg").addEventListener("click", e => { if (e.target === $("askdlg") && askEnd) askEnd(null); });
-function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, Math.max(2400, String(msg).length * 65)); }
-async function copyText(txt, label, brut){
+function toast(msg, ok, at){ const t = $("toast"); t.hidden = true; t.classList.toggle("ok", !!ok); t.style.cssText = ""; t.textContent = msg; void t.offsetWidth; t.hidden = false; if (at){ t.style.left = Math.max(110, Math.min(document.documentElement.clientWidth - 110, at[0])) + "px"; t.style.top = Math.max(12, at[1] - 84) + "px"; t.style.bottom = "auto"; } clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, Math.max(2400, String(msg).length * 65)); }
+async function copyText(txt, label, brut, at){
   if (!brut) txt = tr(txt);
-  try{ await navigator.clipboard.writeText(txt); toast(label + " copié."); }
-  catch{ const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast(label + " copié."); }catch{ toast("Copie refusée : sélectionne le texte à la main."); } ta.remove(); }
+  try{ await navigator.clipboard.writeText(txt); toast(label + " copié.", true, at); }
+  catch{ const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast(label + " copié.", true, at); }catch{ toast("Copie refusée : sélectionne le texte à la main."); } ta.remove(); }
 }
 function byZoneLines(list, fmt){
   const g = new Map(); list.forEach(a => { const z = zoneOf(a); if (!g.has(z)) g.set(z, []); g.get(z).push(a); });
@@ -2163,14 +2164,14 @@ $("ct-r").onclick = () => ctVider("tout"); $("ct-rz").onclick = () => ctVider($(
 $("ct-g").onchange = e => { const s = e.target.dataset.ctf; if (!s || !canWrite) return; ctZone(s, e.target.checked); touch(); };
 $("ct-g").onclick = e => { const b = e.target.closest("[data-cts]"); if (!b) return; ctSel = +b.dataset.cts; ctInfo(null, null, ctSel); ctCadre(CT.P[ctSel]); $("ct-v").scrollIntoView({block: "nearest"}); };
 { const c = $("ct-v"), D = new Map(); let bouge = 0, t0 = 0;
-  const copie = p => { ctSel = p.s; ctInfo(p.x, p.y, p.s); ctDraw(); if (p.s) copyText(`${p.x},${p.y}`, `${p.x},${p.y}`, true); };
+  const copie = (p, e) => { ctSel = p.s; ctInfo(p.x, p.y, p.s); ctDraw(); if (p.s) copyText(`${p.x},${p.y}`, `${p.x},${p.y}`, true, [e.clientX, e.clientY]); };
   const la = e => { const r = c.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top, x = Math.floor((X - ctX) / ctZ), y = Math.floor((Y - ctY) / ctZ); return {X, Y, x, y, s: CT.M.get(x + "," + y) || 0}; };
   c.onpointerdown = e => { if (e.button) return; c.setPointerCapture(e.pointerId); if (!D.size){ bouge = 0; t0 = e.timeStamp; } D.set(e.pointerId, e); };
   c.onpointermove = e => { const o = D.get(e.pointerId); if (!o){ const p = la(e); const k = p.s ? p.x + "," + p.y : ""; if (k !== ctHov){ ctHov = k; ctDraw(); } ctInfo(p.x, p.y, p.s); return; }
     if (D.size === 2){ const q = [...D.values()].find(v => v.pointerId !== e.pointerId), l = a => Math.hypot(a.clientX - q.clientX, a.clientY - q.clientY), r = c.getBoundingClientRect(); bouge = 9; ctZoom(l(e) / (l(o) || 1), (e.clientX + q.clientX) / 2 - r.left, (e.clientY + q.clientY) / 2 - r.top); }
     else { ctX += e.clientX - o.clientX; ctY += e.clientY - o.clientY; bouge += Math.abs(e.clientX - o.clientX) + Math.abs(e.clientY - o.clientY); ctDraw(); } D.set(e.pointerId, e); };
-  c.onpointerup = e => { D.delete(e.pointerId); if (bouge < 5 && e.button === 0){ const p = la(e); if (e.pointerType === "touch" && e.timeStamp - t0 > 450) return copie(p); if (p.s && ctZ >= 11) return ctCase(p.x, p.y, p.s); ctSel = p.s; ctInfo(p.x, p.y, p.s); if (p.s) ctZoom(22 / ctZ, p.X, p.Y); else ctDraw(); } };
-  c.oncontextmenu = e => { e.preventDefault(); if (e.pointerType !== "touch" && !D.size) copie(la(e)); };   // au doigt, la copie se fait en relâchant l'appui long
+  c.onpointerup = e => { D.delete(e.pointerId); if (bouge < 5 && e.button === 0){ const p = la(e); if (e.pointerType === "touch" && e.timeStamp - t0 > 450) return copie(p, e); if (p.s && ctZ >= 11) return ctCase(p.x, p.y, p.s); ctSel = p.s; ctInfo(p.x, p.y, p.s); if (p.s) ctZoom(22 / ctZ, p.X, p.Y); else ctDraw(); } };
+  c.oncontextmenu = e => { e.preventDefault(); if (e.pointerType !== "touch" && !D.size) copie(la(e), e); };   // au doigt, la copie se fait en relâchant l'appui long
   c.onpointercancel = e => D.delete(e.pointerId); c.onpointerleave = e => { if (e.pointerType !== "mouse") return; ctHov = ""; ctInfo(null, null, ctSel); ctDraw(); };
   c.addEventListener("wheel", e => { e.preventDefault(); const p = la(e); ctZoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, p.X, p.Y); }, {passive: false}); }
 $("p-rech").addEventListener("click", e => {
