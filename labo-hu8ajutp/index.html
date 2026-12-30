@@ -2085,7 +2085,7 @@ function ctCase(x, y, s){
   if (ctNb(s) === CT.P[s].length) ctZone(s, true); if (ctE().c && !Object.keys(ctE().c).length) delete ctE().c;
   ctSel = s; touch(); ctInfo(x, y, s);
 }
-let ctRaz = "", ctRazT = 0, ctVu = 0;
+let ctPos = "", ctRaz = "", ctRazT = 0, ctVu = 0;
 function ctOpts(){   // zones où quelque chose est coché
   const r = $("ct-rs"), v = r.value, L = CT.l.map(l => l[0]).filter(ctNb).sort((a, b) => ctNom(a).localeCompare(ctNom(b)));
   r.innerHTML = `<option value="">${L.length ? "Choisir la zone à effacer" : "Aucune zone à effacer"}</option>` + L.map(s => `<option value="${s}">${escapeHtml(ctNom(s))} · ${ctNb(s)} / ${CT.P[s].length}</option>`).join("");
@@ -2124,10 +2124,11 @@ function ctPeint(){
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)){ c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
   const vis = [], col = {}; CT.l.forEach(([s]) => { col[s] = ctCoul(s); CT.P[s].forEach(([x, y]) => { const X = ctX + x * z, Y = ctY + y * z; if (X > -z && Y > -z && X < w && Y < h) vis.push([x, y, s, X, Y]); }); });
   vis.forEach(([x, y, s, X, Y]) => { g.fillStyle = ctFaite(x + "," + y, s) ? (ctQui(s).length ? "#2f7a4d" : "#24513a") : col[s] || "#2b3444"; g.fillRect(X, Y, z + .5, z + .5); if (z >= 11 && x + "," + y === ctHov){ g.fillStyle = "#ffffff55"; g.fillRect(X, Y, z + .5, z + .5); } });
-  if (z > 30){ g.fillStyle = "#000c"; g.font = "10px sans-serif"; g.textAlign = "left"; vis.forEach(([x, y, s, X, Y]) => { g.fillStyle = col[s] ? "#000c" : "#fff9"; g.fillText(x + "," + y, X + 3, Y + 12); }); }
+  if (z > 30){ g.fillStyle = "#000c"; g.font = "10px sans-serif"; g.textAlign = "left"; vis.forEach(([x, y, s, X, Y]) => { g.fillStyle = col[s] ? "#000c" : "#fff9"; const c = x + "," + y; if (g.measureText(c).width < z - 5) g.fillText(c, X + 3, Y + 12); else { g.fillText(x + ",", X + 3, Y + 12); g.fillText(y, X + 3, Y + 23); } }); }
   [0, 1].forEach(big => { g.beginPath(); g.strokeStyle = big ? "#070b12" : "#0007"; g.lineWidth = big ? Math.max(1, Math.min(2.5, z / 7)) : .8;
     vis.forEach(([x, y, s, X, Y]) => [[1, 0, 1, 0, 1, 1], [-1, 0, 0, 0, 0, 1], [0, 1, 0, 1, 1, 1], [0, -1, 0, 0, 1, 0]].forEach(([dx, dy, a, b, e, f]) => { const t = CT.M.get((x + dx) + "," + (y + dy)); if (t === s) return; if ((t === undefined || CT.z[t][1] !== CT.z[s][1]) === !!big){ g.moveTo(X + a * z, Y + b * z); g.lineTo(X + e * z, Y + f * z); } })); g.stroke(); });
   if (ctSel){ g.beginPath(); g.strokeStyle = "#fff"; g.lineWidth = 2.5; vis.forEach(([x, y, s, X, Y]) => { if (s === ctSel) [[1, 0, 1, 0, 1, 1], [-1, 0, 0, 0, 0, 1], [0, 1, 0, 1, 1, 1], [0, -1, 0, 0, 1, 0]].forEach(([dx, dy, a, b, e, f]) => { if (CT.M.get((x + dx) + "," + (y + dy)) !== s){ g.moveTo(X + a * z, Y + b * z); g.lineTo(X + e * z, Y + f * z); } }); }); g.stroke(); } ctBout();
+  if (ctPos){ const [x, y] = ctPos.split(",").map(Number), X = ctX + x * z, Y = ctY + y * z, m = Math.max(0, (16 - z) / 2); [["#000", 7], ["#fff34d", 3.5]].forEach(([k, l]) => { g.strokeStyle = k; g.lineWidth = l; g.strokeRect(X - m, Y - m, z + 2 * m, z + 2 * m); }); }   // position cherchée
   const pris = [], ecrit = (t, m, px, f, force) => { const X = ctX + (m[0] + .5) * z, Y = ctY + (m[1] + .5) * z; g.font = `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`; const l = g.measureText(t).width / 2 + 4; if (X < -l || Y < 0 || X > w + l || Y > h || !force && pris.some(u => Math.abs(u[0] - X) < u[2] + l && Math.abs(u[1] - Y) < px + 4)) return; pris.push([X, Y, l]); g.lineWidth = 3.5; g.strokeStyle = "#0a0f18"; g.strokeText(t, X, Y + 4); g.fillStyle = f; g.fillText(t, X, Y + 4); };
   g.textAlign = "center"; g.lineJoin = "round"; const L = CT.l.slice().sort((a, b) => b[2] - a[2]);
   if (ctSel){ const l = CT.l.find(x => x[0] === ctSel); if (l) ecrit(ctNom(ctSel), l[1], 14, "#fff", true); }
@@ -2150,13 +2151,13 @@ function ctMontre(){
   const foc = document.activeElement?.dataset, k = foc && (foc.ctf ? `[data-ctf="${foc.ctf}"]` : foc.cts ? `[data-cts="${foc.cts}"]` : ""); ctListe(); if (k) $("ct-g").querySelector(k)?.focus({preventScroll: true});
   if (neuf){ const c = $("ct-v"); let w = c.clientWidth, h = c.clientHeight; new ResizeObserver(() => { const W = c.clientWidth, H = c.clientHeight; if (!W) return; ctX += (W - w) / 2; ctY += (H - h) / 2; w = W; h = H; ctDraw(); }).observe(c); ctTout(); } else ctDraw();
 }
-const ctChoix = id => { ctRaz = ""; ctC = String(id || ""); ctSel = 0; ctQ = $("ct-q").value = ""; ctInfo(0, 0, 0); ctMontre(); ctTout(); };
+const ctChoix = id => { ctRaz = ""; ctC = String(id || ""); ctSel = 0; ctPos = ctQ = $("ct-q").value = ""; ctInfo(0, 0, 0); ctMontre(); ctTout(); };
 const ctZoom = (f, X = $("ct-v").clientWidth / 2, Y = $("ct-v").clientHeight / 2) => { const n = Math.max(2, Math.min(70, ctZ * f)); ctX = X - (X - ctX) * n / ctZ; ctY = Y - (Y - ctY) * n / ctZ; ctZ = n; ctDraw(); };
 $("padlg-x").onclick = () => $("padlg").close(); $("padlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 let ctVis = true;
 $("ct-w").onchange = e => { ctVis = e.target.checked; try{ localStorage.setItem(LS + "-visuels", ctVis ? "1" : "0"); }catch{} ctListe(); };
 $("ct-c").onchange = e => ctChoix(e.target.value); $("ct-t").onclick = () => { ctSel = 0; ctInfo(0, 0, 0); ctTout(); }; document.querySelectorAll("[data-ctz]").forEach(b => b.onclick = () => ctZoom(+b.dataset.ctz));
-$("ct-q").oninput = e => { ctQ = e.target.value; const p = posLit(ctQ); if (p){ const [x, y] = p.split(",").map(Number), c = $("ct-v"), s = CT.M.get(p) || 0; ctZ = 32; ctX = c.clientWidth / 2 - (x + .5) * ctZ; ctY = c.clientHeight / 2 - (y + .5) * ctZ; ctSel = s; ctInfo(x, y, s); ctDraw(); } ctListe(); };
+$("ct-q").oninput = e => { ctQ = e.target.value; const p = posLit(ctQ); if (p !== ctPos){ ctPos = p; ctDraw(); } if (p){ const [x, y] = p.split(",").map(Number), c = $("ct-v"), s = CT.M.get(p) || 0; ctZ = 32; ctX = c.clientWidth / 2 - (x + .5) * ctZ; ctY = c.clientHeight / 2 - (y + .5) * ctZ; ctSel = s; ctInfo(x, y, s); ctDraw(); } ctListe(); };
 $("ct-r").onclick = () => ctVider("tout"); $("ct-rz").onclick = () => ctVider($("ct-rs").value); $("ct-rs").onchange = () => { ctRaz = ""; ctBout(); };
 $("ct-g").onchange = e => { const s = e.target.dataset.ctf; if (!s || !canWrite) return; ctZone(s, e.target.checked); touch(); };
 $("ct-g").onclick = e => { const b = e.target.closest("[data-cts]"); if (!b) return; ctSel = +b.dataset.cts; ctInfo(null, null, ctSel); ctCadre(CT.P[ctSel]); $("ct-v").scrollIntoView({block: "nearest"}); };
